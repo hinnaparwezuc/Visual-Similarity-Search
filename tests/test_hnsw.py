@@ -96,3 +96,14 @@ def test_empty_index_returns_nothing():
 def test_wrong_dimension_is_rejected():
     with pytest.raises(ValueError):
         HNSW(dim=8).add(np.ones((2, 4), dtype=np.float32), show_progress=False)
+
+
+def test_per_query_ef_does_not_change_the_default():
+    vectors = random_unit_vectors(300, 16, seed=1)
+    graph = HNSW(dim=16, M=8, ef_construction=64, ef_search=32, seed=0)
+    graph.add(vectors, show_progress=False)
+
+    wide = graph.search(vectors[0], 5, ef=256)
+
+    assert graph.ef_search == 32
+    assert len(wide) == 5

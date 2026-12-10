@@ -143,3 +143,13 @@ def test_exclude_above_still_returns_top_k_with_several_copies(
                                       backend=backend, exclude_above=0.999)
         assert len(results) == 5
         assert all(r["similarity_score"] < 0.999 for r in results)
+
+
+def test_ef_search_applies_to_one_query_only(engine):
+    default = engine.hnsw.ef_search
+
+    engine.search_text("a cat", top_k=3, backend="hnsw", ef_search=512)
+
+    # Before the fix, 512 stuck to the shared graph and silently applied to
+    # every later query that didn't set its own value.
+    assert engine.hnsw.ef_search == default

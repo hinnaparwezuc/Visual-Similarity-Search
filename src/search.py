@@ -189,10 +189,10 @@ class ImageSearchEngine:
         if backend == "hnsw":
             if self.hnsw is None:
                 raise ValueError(self.hnsw_unavailable_reason)
-            if ef_search is not None:
-                self.hnsw.ef_search = ef_search
             query = query_embedding[0]
-            ids = self.hnsw.search(query, top_k)
+            # Passed per query rather than set on the shared graph, so one
+            # caller's setting never leaks into the next caller's search.
+            ids = self.hnsw.search(query, top_k, ef=ef_search)
             # The graph returns ids only; vectors are unit length, so the
             # dot product is the same cosine score the flat index reports.
             scores = self.hnsw.vectors[ids] @ query

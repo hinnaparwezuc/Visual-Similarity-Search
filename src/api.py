@@ -20,7 +20,11 @@ import tempfile
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Optional
+
+# Pydantic and FastAPI evaluate the annotations of request models and
+# endpoints at run time, so those use Optional[int] rather than `int | None`,
+# which Python 3.9 can't evaluate.
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
@@ -68,7 +72,7 @@ class TextSearchRequest(BaseModel):
                        examples=["a dog running on the beach"])
     top_k: int = Field(5, ge=1, le=MAX_TOP_K)
     backend: Backend = "flat"
-    ef_search: int | None = Field(
+    ef_search: Optional[int] = Field(
         None, ge=1, le=2048,
         description="HNSW only: candidates examined per query.",
     )
@@ -216,7 +220,7 @@ def create_app(index_directory: Path | None = None) -> FastAPI:
         file: Annotated[UploadFile, File(description="Query image.")],
         top_k: Annotated[int, Form(ge=1, le=MAX_TOP_K)] = 5,
         backend: Annotated[Backend, Form()] = "flat",
-        ef_search: Annotated[int | None, Form(ge=1, le=2048)] = None,
+        ef_search: Annotated[Optional[int], Form(ge=1, le=2048)] = None,
         exclude_exact: Annotated[bool, Form(
             description="Leave out near-identical matches, such as the "
                         "uploaded image itself if it is in the collection."
