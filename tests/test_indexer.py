@@ -240,3 +240,51 @@ def test_command_line_flags(image_directory, index_directory):
 
     assert read_metadata(index_directory)["image_count"] == 11
     assert graph_count(index_directory) == 11
+
+
+# ---------------- unreadable files on update ----------------
+
+def test_unchanged_corrupt_file_does_not_reload_the_model(
+    image_directory, index_directory, monkeypatch
+):
+    (image_directory / "broken.jpg").write_bytes(b"not an image")
+    indexer.build_index(image_directory, index_directory)
+    assert "broken.jpg" in next(iter(read_metadata(index_directory)["unreadable"]))
+
+    loads = []
+    real_init = fake_embedder.CLIPEmbedder.__init__
+    monkeypatch.setattr(
+        fake_embedder.CLIPEmbedder, "__init__",
+        lambda self, *a, **k: (loads.append(1), real_init(self, *a, **k))[1],
+    )
+
+    summary = indexer.build_index(image_directory, index_directory, update=True)
+
+    assert loads == []
+    assert summary == {"added": 0, "removed": 0, "unchanged": 10, "skipped": 0}
+
+
+def test_corrupt_file_is_retried_once_it_changes(image_directory, index_directory):
+    broken = image_directory / "broken.png"
+    broken.write_bytes(b"not an image")
+    indexer.build_index(image_directory, index_directory)
+
+    make_image(broken, seed=99)          # e.g. a half-copied file finished
+    touch_later(broken)
+    summary = indexer.build_index(image_directory, index_directory, update=True)
+
+    assert summary["added"] == 1
+    metadata = read_metadata(index_directory)
+    assert metadata["image_count"] == 11
+    assert metadata["unreadable"] == {}
+
+
+def test_deleted_corrupt_file_is_forgotten(image_directory, index_directory):
+    broken = image_directory / "broken.jpg"
+    broken.write_bytes(b"not an image")
+    indexer.build_index(image_directory, index_directory)
+
+    broken.unlink()
+    indexer.build_index(image_directory, index_directory, update=True)
+
+    assert read_metadata(index_directory)["unreadable"] == {}

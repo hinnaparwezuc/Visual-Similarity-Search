@@ -220,8 +220,13 @@ class HNSW:
             self.max_layer = level
             self.entry_point = node
 
-    def search(self, q: np.ndarray, k: int) -> np.ndarray:
-        """Return the ids of the approximate k nearest neighbours."""
+    def search(self, q: np.ndarray, k: int, ef: int | None = None) -> np.ndarray:
+        """Return the ids of the approximate k nearest neighbours.
+
+        ef overrides ef_search for this query only, so callers sharing one
+        index (e.g. concurrent API requests) don't change each other's
+        settings.
+        """
         if self.entry_point is None:
             return np.empty(0, dtype=int)
 
@@ -231,7 +236,7 @@ class HNSW:
         for layer in range(self.max_layer, 0, -1):
             ep = [self._search_layer(q, ep, 1, layer)[0][1]]
 
-        ef = max(self.ef_search, k)
+        ef = max(self.ef_search if ef is None else ef, k)
         results = self._search_layer(q, ep, ef, 0)
         results.sort()
         return np.array([n for _, n in results[:k]], dtype=int)

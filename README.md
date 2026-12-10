@@ -24,8 +24,8 @@ approximate nearest-neighbour index implemented from scratch.
 - **REST API** (FastAPI) with its own search page and interactive docs, plus
   a **Streamlit web app**, for text search, image search and duplicate finding
 - **Runs in Docker** with one command: `docker compose up`
-- **96 automated tests** run on every push with GitHub Actions, without
-  needing PyTorch or model downloads
+- **101 automated tests** run on Python 3.9 to 3.13 on every push with
+  GitHub Actions, without needing PyTorch or model downloads
 
 ## Quick Start
 
@@ -212,7 +212,8 @@ Options:
 
 This writes `images.faiss` and `metadata.json` into the output directory.
 Unreadable or corrupt images are skipped and listed at the end instead of
-stopping the build.
+stopping the build. They're remembered, so `--update` tries them again only
+once the file changes.
 
 With `--hnsw` or `--hnsw-only`, an `hnsw.pkl` graph is saved alongside them.
 `--update` keeps an existing graph in sync: new images are added to it, and
@@ -385,7 +386,7 @@ They replace CLIP with a lightweight stand-in (`tests/fake_embedder.py`) that
 embeds each image from its pixels, so identical images still get identical
 vectors and edited copies get similar ones. That keeps the suite fast and means
 it runs without PyTorch or downloading model weights. GitHub Actions runs it on
-every push.
+Python 3.9 to 3.13 on every push.
 
 ## Project Structure
 

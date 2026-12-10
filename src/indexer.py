@@ -53,11 +53,22 @@ def find_images(image_directory: Path) -> list[Path]:
 
 
 def to_stored_path(path: Path) -> str:
-    """Store paths relative to the project root when possible."""
+    """Store paths relative to the project root when possible.
+
+    Always with forward slashes, on Windows too (C:/Users/...), so stored
+    paths look the same on every platform. Windows accepts either slash.
+    """
     resolved = path.resolve()
     if resolved.is_relative_to(PROJECT_ROOT):
         return resolved.relative_to(PROJECT_ROOT).as_posix()
-    return str(resolved)
+    return resolved.as_posix()
+
+
+def _normalize_stored_path(stored: str) -> str:
+    """Rewrite a path from an older index, which may have backslashes on
+    Windows, in the forward-slash form to_stored_path uses now. On other
+    platforms a backslash is a legal filename character, so it's kept."""
+    return Path(stored).as_posix()
 
 
 def file_signature(path: Path) -> list[int]:
@@ -189,17 +200,28 @@ def _load_previous(
               "rebuilding from scratch.")
         return None
 
+    # Older indexes built on Windows stored absolute paths with backslashes;
+    # match them against today's paths rather than re-embedding everything.
+    metadata["images"] = [_normalize_stored_path(p) for p in metadata["images"]]
+    metadata["unreadable"] = {
+        _normalize_stored_path(p): signature
+        for p, signature in metadata.get("unreadable", {}).items()
+    }
+
     vectors = index.reconstruct_n(0, index.ntotal).astype(np.float32)
     return metadata, vectors
 
 
 def _plan_update(
     image_paths: list[Path], previous: dict
-) -> tuple[list[int], list[Path]]:
+) -> tuple[list[int], list[Path], dict[str, list[int]]]:
     """Split the current images into rows to keep and files to embed.
 
-    Returns (kept_rows, to_embed): row numbers from the previous index whose
-    files are unchanged, and paths that are new or were modified.
+    Returns (kept_rows, to_embed, still_unreadable): row numbers from the
+    previous index whose files are unchanged, paths that are new or were
+    modified, and files that failed to load last time and haven't changed
+    since. Those aren't retried, so a corrupt file doesn't force the model
+    to load on every update.
     """
     previous_rows = {
         stored: (row, signature)
@@ -207,14 +229,20 @@ def _plan_update(
             zip(previous["images"], previous["signatures"])
         )
     }
+    previous_unreadable = previous.get("unreadable", {})
 
     kept_rows: list[int] = []
     to_embed: list[Path] = []
+    still_unreadable: dict[str, list[int]] = {}
 
     for path in image_paths:
-        entry = previous_rows.get(to_stored_path(path))
-        if entry is not None and entry[1] == file_signature(path):
+        stored = to_stored_path(path)
+        signature = file_signature(path)
+        entry = previous_rows.get(stored)
+        if entry is not None and entry[1] == signature:
             kept_rows.append(entry[0])
+        elif previous_unreadable.get(stored) == signature:
+            still_unreadable[stored] = signature
         else:
             to_embed.append(path)
 
@@ -222,7 +250,7 @@ def _plan_update(
     # the old rows then come first, unchanged, which lets the HNSW graph be
     # extended rather than rebuilt.
     kept_rows.sort()
-    return kept_rows, to_embed
+    return kept_rows, to_embed, still_unreadable
 
 
 # ----------------------------------------------------------------------
@@ -256,16 +284,19 @@ def build_index(
     if previous is not None:
         previous_metadata, previous_vectors = previous
         previous_count = len(previous_metadata["images"])
-        kept_rows, to_embed = _plan_update(image_paths, previous_metadata)
+        kept_rows, to_embed, unreadable = _plan_update(image_paths, previous_metadata)
         removed_count = previous_count - len(kept_rows)
     else:
         previous_metadata, previous_vectors = None, None
         previous_count = 0
-        kept_rows, to_embed = [], image_paths
+        kept_rows, to_embed, unreadable = [], image_paths, {}
         removed_count = 0
 
     print(f"Unchanged: {len(kept_rows)}  To embed: {len(to_embed)}  "
           f"Removed: {removed_count}")
+    if unreadable:
+        print(f"Not retrying {len(unreadable)} unreadable image(s) that "
+              "haven't changed since the last run.")
 
     # ---- embed only what's needed -----------------------------------
     new_vectors = np.empty((0, 0), dtype=np.float32)
@@ -283,6 +314,11 @@ def build_index(
         print(f"Skipped {len(skipped)} unreadable image(s):")
         for path, error in skipped:
             print(f"  - {path}: {error}")
+
+    # Recorded with their size and modification time, so --update retries
+    # them only once they change (e.g. a half-copied file is finished).
+    for path, _ in skipped:
+        unreadable[to_stored_path(path)] = file_signature(path)
 
     summary = {
         "added": len(new_paths),
@@ -303,7 +339,11 @@ def build_index(
         if previous is not None else None
     )
 
-    nothing_changed = not new_paths and removed_count == 0
+    nothing_changed = (
+        not new_paths
+        and removed_count == 0
+        and unreadable == (previous_metadata or {}).get("unreadable", {})
+    )
     if previous is not None and nothing_changed and not (
         with_hnsw and existing_graph is None
     ):
@@ -345,6 +385,7 @@ def build_index(
         "embedding_dimension": int(embeddings.shape[1]),
         "images": images,
         "signatures": signatures,
+        "unreadable": unreadable,
     }
 
     # ---- keep the HNSW graph in sync ---------------------------------
