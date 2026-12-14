@@ -1,0 +1,82 @@
+[
+  {
+    "index": "numpy flat (exact)",
+    "build_time_s": 0.0,
+    "index_mb": 15.13,
+    "recall_at_k": 1.0,
+    "p50_ms": 0.455,
+    "p95_ms": 1.103,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  },
+  {
+    "index": "faiss IndexFlatIP",
+    "build_time_s": 0.004,
+    "index_mb": 15.13,
+    "recall_at_k": 1.0,
+    "p50_ms": 0.589,
+    "p95_ms": 1.1,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  },
+  {
+    "index": "faiss HNSW (efS=16)",
+    "build_time_s": 1.173,
+    "index_mb": 16.2,
+    "recall_at_k": 0.9906,
+    "p50_ms": 0.031,
+    "p95_ms": 0.067,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8078
+  },
+  {
+    "index": "faiss HNSW (efS=64)",
+    "build_time_s": 1.156,
+    "index_mb": 16.2,
+    "recall_at_k": 0.9994,
+    "p50_ms": 0.097,
+    "p95_ms": 0.183,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  },
+  {
+    "index": "faiss HNSW (efS=256)",
+    "build_time_s": 1.174,
+    "index_mb": 16.2,
+    "recall_at_k": 0.9998,
+    "p50_ms": 0.279,
+    "p95_ms": 0.607,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  },
+  {
+    "index": "hnsw.py (efS=16)",
+    "build_time_s": 79.252,
+    "index_mb": 15.91,
+    "recall_at_k": 0.9992,
+    "p50_ms": 0.257,
+    "p95_ms": 0.63,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.808
+  },
+  {
+    "index": "hnsw.py (efS=64)",
+    "build_time_s": 79.252,
+    "index_mb": 15.91,
+    "recall_at_k": 1.0,
+    "p50_ms": 0.672,
+    "p95_ms": 1.545,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  },
+  {
+    "index": "hnsw.py (efS=256)",
+    "build_time_s": 79.252,
+    "index_mb": 15.91,
+    "recall_at_k": 1.0,
+    "p50_ms": 2.538,
+    "p95_ms": 5.791,
+    "label_acc_at_k": 0.994,
+    "label_prec_at_k": 0.8074
+  }
+]
