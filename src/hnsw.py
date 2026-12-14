@@ -110,34 +110,35 @@ class HNSW:
 
         return [(-nd, n) for nd, n in results]
 
-    def _select_neighbours(self, candidates: list[tuple[float, int]],
-                           M: int) -> list[int]:
-        """Prune a candidate set down to M edges.
+    def _select_neighbours(self, candidates, M):
+        """Select diverse neighbours using cached minimum distances."""
+        if not candidates or M <= 0:
+            return []
 
-        Not simply the M closest. A candidate is dropped if it sits closer to
-        an already-selected neighbour than to the query point, because such an
-        edge is redundant: the graph can already reach it through that
-        neighbour. Keeping diverse edges is what stops the graph collapsing
-        into a cluster and leaving whole regions unreachable.
-        """
         candidates = sorted(candidates)
-        selected: list[int] = []
+        ids = np.array([n for _, n in candidates], dtype=np.intp)
+        distances = np.array([d for d, _ in candidates])
+        vectors = self.vectors[ids]
+        minimum = np.full(len(ids), np.inf)
+        selected = []
+        selected_set = set()
 
-        for dist, cand in candidates:
+        for i, node in enumerate(ids):
             if len(selected) >= M:
                 break
-            if not selected:
-                selected.append(cand)
-                continue
-            to_selected = self._distance(self.vectors[cand], selected)
-            if dist < to_selected.min():
-                selected.append(cand)
+            if distances[i] < minimum[i]:
+                node = int(node)
+                selected.append(node)
+                selected_set.add(node)
+                if len(selected) < M and i + 1 < len(ids):
+                    d = 1.0 - (vectors[i + 1:] @ vectors[i])
+                    np.minimum(minimum[i + 1:], d, out=minimum[i + 1:])
 
-        # If the heuristic was too aggressive, top up with nearest remaining.
         if len(selected) < M:
-            for _, cand in candidates:
-                if cand not in selected:
-                    selected.append(cand)
+            for _, node in candidates:
+                if node not in selected_set:
+                    selected.append(node)
+                    selected_set.add(node)
                 if len(selected) >= M:
                     break
 

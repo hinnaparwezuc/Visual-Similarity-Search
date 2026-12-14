@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         # The README promises 3.9+, so test every version from there up.
-        os: [ubuntu-latest]
+        os: [ubuntu-22.04]
         python-version: ["3.9", "3.10", "3.11", "3.12", "3.13"]
         # Windows paths differ (drive letters, backslashes), so test the
         # oldest and newest Python there too.
