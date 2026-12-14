@@ -19,3 +19,6 @@ data/index/*
 
 # Benchmark dataset from benchmarks/prepare_pets.py
 data/benchmark/
+
+*.prof
+benchmarks/profiled*.json
